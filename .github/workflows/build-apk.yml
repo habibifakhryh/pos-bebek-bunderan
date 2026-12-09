@@ -29,11 +29,14 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Add Bluetooth Permissions & App Icon
+      - name: Add Native Bluetooth Printer Plugin & Permissions
         run: |
           python3 - << 'PYEOF'
-          p = "android/app/src/main/AndroidManifest.xml"
-          m = open(p, encoding="utf-8").read()
+          import os, textwrap
+
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          with open(manifest_path, "r", encoding="utf-8") as f:
+              m = f.read()
           perms = "\n".join([
               '    <uses-permission android:name="android.permission.INTERNET" />',
               '    <uses-permission android:name="android.permission.BLUETOOTH" />',
@@ -44,7 +47,192 @@ jobs:
           ])
           if "BLUETOOTH_CONNECT" not in m:
               m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', perms, 1)
-          open(p, "w", encoding="utf-8").write(m)
+          with open(manifest_path, "w", encoding="utf-8") as f:
+              f.write(m)
+
+          pkg_dir = "android/app/src/main/java/com/bebekbunderan/pos"
+          os.makedirs(pkg_dir, exist_ok=True)
+
+          plugin_java = textwrap.dedent('''
+            package com.bebekbunderan.pos;
+
+            import android.Manifest;
+            import android.annotation.SuppressLint;
+            import android.bluetooth.BluetoothAdapter;
+            import android.bluetooth.BluetoothDevice;
+            import android.bluetooth.BluetoothSocket;
+            import android.os.Build;
+            import android.util.Base64;
+            import com.getcapacitor.JSArray;
+            import com.getcapacitor.JSObject;
+            import com.getcapacitor.PermissionState;
+            import com.getcapacitor.Plugin;
+            import com.getcapacitor.PluginCall;
+            import com.getcapacitor.PluginMethod;
+            import com.getcapacitor.annotation.CapacitorPlugin;
+            import com.getcapacitor.annotation.Permission;
+            import com.getcapacitor.annotation.PermissionCallback;
+            import java.io.OutputStream;
+            import java.util.Set;
+            import java.util.UUID;
+            import java.util.concurrent.ExecutorService;
+            import java.util.concurrent.Executors;
+
+            @CapacitorPlugin(
+                name = "BluetoothPrinter",
+                permissions = {
+                    @Permission(
+                        alias = "bluetooth",
+                        strings = {
+                            Manifest.permission.BLUETOOTH_CONNECT,
+                            Manifest.permission.BLUETOOTH_SCAN
+                        }
+                    )
+                }
+            )
+            public class BluetoothPrinterPlugin extends Plugin {
+                private static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
+                private final ExecutorService executor = Executors.newSingleThreadExecutor();
+                private BluetoothSocket socket;
+                private OutputStream outputStream;
+
+                @PluginMethod
+                public void listDevices(PluginCall call) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && getPermissionState("bluetooth") != PermissionState.GRANTED) {
+                        requestPermissionForAlias("bluetooth", call, "bluetoothPermsCallback");
+                        return;
+                    }
+                    returnBondedDevices(call);
+                }
+
+                @PermissionCallback
+                private void bluetoothPermsCallback(PluginCall call) {
+                    if (getPermissionState("bluetooth") == PermissionState.GRANTED) {
+                        returnBondedDevices(call);
+                    } else {
+                        call.reject("Izin Bluetooth ditolak. Aktifkan izin Perangkat Terdekat di Pengaturan Android.");
+                    }
+                }
+
+                @SuppressLint("MissingPermission")
+                private void returnBondedDevices(PluginCall call) {
+                    BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+                    if (adapter == null) {
+                        call.reject("Perangkat tidak mendukung Bluetooth");
+                        return;
+                    }
+                    if (!adapter.isEnabled()) {
+                        call.reject("Bluetooth masih mati. Nyalakan Bluetooth terlebih dahulu.");
+                        return;
+                    }
+                    JSArray arr = new JSArray();
+                    Set<BluetoothDevice> bonded = adapter.getBondedDevices();
+                    if (bonded != null) {
+                        for (BluetoothDevice d : bonded) {
+                            JSObject obj = new JSObject();
+                            obj.put("name", d.getName() != null ? d.getName() : "Printer Bluetooth");
+                            obj.put("address", d.getAddress());
+                            arr.put(obj);
+                        }
+                    }
+                    JSObject ret = new JSObject();
+                    ret.put("devices", arr);
+                    call.resolve(ret);
+                }
+
+                @SuppressLint("MissingPermission")
+                @PluginMethod
+                public void connect(PluginCall call) {
+                    String address = call.getString("address");
+                    if (address == null || address.isEmpty()) {
+                        call.reject("Alamat printer kosong");
+                        return;
+                    }
+                    executor.execute(() -> {
+                        try {
+                            closeSocket();
+                            BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+                            if (adapter == null || !adapter.isEnabled()) {
+                                call.reject("Bluetooth tidak aktif");
+                                return;
+                            }
+                            adapter.cancelDiscovery();
+                            BluetoothDevice device = adapter.getRemoteDevice(address);
+                            BluetoothSocket tmp = null;
+                            try {
+                                tmp = device.createRfcommSocketToServiceRecord(SPP_UUID);
+                                tmp.connect();
+                            } catch (Exception firstErr) {
+                                try { if (tmp != null) tmp.close(); } catch (Exception ignored) {}
+                                tmp = (BluetoothSocket) device.getClass().getMethod("createRfcommSocket", int.class).invoke(device, 1);
+                                tmp.connect();
+                            }
+                            socket = tmp;
+                            outputStream = socket.getOutputStream();
+                            JSObject ret = new JSObject();
+                            ret.put("connected", true);
+                            ret.put("address", address);
+                            call.resolve(ret);
+                        } catch (Exception e) {
+                            closeSocket();
+                            call.reject("Gagal terhubung ke printer: " + e.getMessage());
+                        }
+                    });
+                }
+
+                @PluginMethod
+                public void write(PluginCall call) {
+                    String data = call.getString("data");
+                    if (data == null) {
+                        call.reject("Data kosong");
+                        return;
+                    }
+                    executor.execute(() -> {
+                        try {
+                            if (outputStream == null || socket == null || !socket.isConnected()) {
+                                call.reject("Printer belum terhubung");
+                                return;
+                            }
+                            byte[] bytes = Base64.decode(data, Base64.DEFAULT);
+                            outputStream.write(bytes);
+                            outputStream.flush();
+                            JSObject ret = new JSObject();
+                            ret.put("ok", true);
+                            call.resolve(ret);
+                        } catch (Exception e) {
+                            closeSocket();
+                            call.reject("Gagal kirim ke printer: " + e.getMessage());
+                        }
+                    });
+                }
+
+                private void closeSocket() {
+                    try { if (outputStream != null) outputStream.close(); } catch (Exception ignored) {}
+                    try { if (socket != null) socket.close(); } catch (Exception ignored) {}
+                    outputStream = null;
+                    socket = null;
+                }
+            }
+          ''').lstrip()
+          with open(os.path.join(pkg_dir, "BluetoothPrinterPlugin.java"), "w", encoding="utf-8") as f:
+              f.write(plugin_java)
+
+          main_act = textwrap.dedent('''
+            package com.bebekbunderan.pos;
+
+            import android.os.Bundle;
+            import com.getcapacitor.BridgeActivity;
+
+            public class MainActivity extends BridgeActivity {
+                @Override
+                public void onCreate(Bundle savedInstanceState) {
+                    registerPlugin(BluetoothPrinterPlugin.class);
+                    super.onCreate(savedInstanceState);
+                }
+            }
+          ''').lstrip()
+          with open(os.path.join(pkg_dir, "MainActivity.java"), "w", encoding="utf-8") as f:
+              f.write(main_act)
           PYEOF
           cp www/icon-512.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png || true
           cp www/icon-512.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png || true
