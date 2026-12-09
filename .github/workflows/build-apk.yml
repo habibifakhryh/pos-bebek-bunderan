@@ -49,6 +49,8 @@ jobs:
               '    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />',
               '    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />',
               '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
+              '    <uses-permission android:name="android.permission.USE_BIOMETRIC" />',
+              '    <uses-permission android:name="android.permission.READ_CONTACTS" />',
           ])
           if "BLUETOOTH_CONNECT" not in m:
               m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', perms, 1)
@@ -63,17 +65,26 @@ jobs:
 
             import android.Manifest;
             import android.annotation.SuppressLint;
+            import android.app.Activity;
             import android.bluetooth.BluetoothAdapter;
             import android.bluetooth.BluetoothDevice;
             import android.bluetooth.BluetoothSocket;
+            import android.content.Intent;
+            import android.database.Cursor;
+            import android.hardware.biometrics.BiometricPrompt;
+            import android.net.Uri;
             import android.os.Build;
+            import android.os.CancellationSignal;
+            import android.provider.ContactsContract;
             import android.util.Base64;
+            import androidx.activity.result.ActivityResult;
             import com.getcapacitor.JSArray;
             import com.getcapacitor.JSObject;
             import com.getcapacitor.PermissionState;
             import com.getcapacitor.Plugin;
             import com.getcapacitor.PluginCall;
             import com.getcapacitor.PluginMethod;
+            import com.getcapacitor.annotation.ActivityCallback;
             import com.getcapacitor.annotation.CapacitorPlugin;
             import com.getcapacitor.annotation.Permission;
             import com.getcapacitor.annotation.PermissionCallback;
@@ -94,6 +105,12 @@ jobs:
                         strings = {
                             Manifest.permission.BLUETOOTH_CONNECT,
                             Manifest.permission.BLUETOOTH_SCAN
+                        }
+                    ),
+                    @Permission(
+                        alias = "contacts",
+                        strings = {
+                            Manifest.permission.READ_CONTACTS
                         }
                     )
                 }
@@ -212,6 +229,98 @@ jobs:
                             call.reject("Gagal kirim ke printer: " + e.getMessage());
                         }
                     });
+                }
+
+                @PluginMethod
+                public void authenticateBiometric(PluginCall call) {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+                        call.reject("Android versi minimal 9 diperlukan untuk sidik jari");
+                        return;
+                    }
+                    String title = call.getString("title", "Verifikasi Sidik Jari");
+                    String subtitle = call.getString("subtitle", "BGB POS");
+                    getActivity().runOnUiThread(() -> {
+                        try {
+                            BiometricPrompt prompt = new BiometricPrompt.Builder(getContext())
+                                .setTitle(title)
+                                .setSubtitle(subtitle)
+                                .setNegativeButton("Batal", getContext().getMainExecutor(), (dialog, which) -> {
+                                    call.reject("Dibatalkan");
+                                })
+                                .build();
+                            prompt.authenticate(new CancellationSignal(), getContext().getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+                                @Override
+                                public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                                    JSObject ret = new JSObject();
+                                    ret.put("ok", true);
+                                    call.resolve(ret);
+                                }
+                                @Override
+                                public void onAuthenticationError(int errorCode, CharSequence errString) {
+                                    call.reject(errString != null ? errString.toString() : "Gagal verifikasi");
+                                }
+                            });
+                        } catch (Exception e) {
+                            call.reject("Sidik jari tidak tersedia: " + e.getMessage());
+                        }
+                    });
+                }
+
+                @PluginMethod
+                public void pickContact(PluginCall call) {
+                    if (getPermissionState("contacts") != PermissionState.GRANTED) {
+                        requestPermissionForAlias("contacts", call, "contactsPermsCallback");
+                        return;
+                    }
+                    launchContactPicker(call);
+                }
+
+                @PermissionCallback
+                private void contactsPermsCallback(PluginCall call) {
+                    if (getPermissionState("contacts") == PermissionState.GRANTED) {
+                        launchContactPicker(call);
+                    } else {
+                        call.reject("Izin Kontak ditolak. Aktifkan izin Kontak di Pengaturan Android.");
+                    }
+                }
+
+                private void launchContactPicker(PluginCall call) {
+                    Intent intent = new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI);
+                    startActivityForResult(call, intent, "handlePickContactResult");
+                }
+
+                @ActivityCallback
+                private void handlePickContactResult(PluginCall call, ActivityResult result) {
+                    if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+                        call.reject("Pemilihan kontak dibatalkan");
+                        return;
+                    }
+                    Uri uri = result.getData().getData();
+                    if (uri == null) {
+                        call.reject("Kontak tidak valid");
+                        return;
+                    }
+                    String[] projection = new String[] {
+                        ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                        ContactsContract.CommonDataKinds.Phone.NUMBER
+                    };
+                    try (Cursor cursor = getContext().getContentResolver().query(uri, projection, null, null, null)) {
+                        if (cursor != null && cursor.moveToFirst()) {
+                            int nameIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME);
+                            int numIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER);
+                            String name = nameIdx >= 0 ? cursor.getString(nameIdx) : "";
+                            String phone = numIdx >= 0 ? cursor.getString(numIdx) : "";
+                            JSObject ret = new JSObject();
+                            ret.put("name", name != null ? name : "");
+                            ret.put("phone", phone != null ? phone : "");
+                            call.resolve(ret);
+                            return;
+                        }
+                    } catch (Exception e) {
+                        call.reject("Gagal membaca kontak: " + e.getMessage());
+                        return;
+                    }
+                    call.reject("Data kontak kosong");
                 }
 
                 @PluginMethod
