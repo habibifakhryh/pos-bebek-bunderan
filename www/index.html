@@ -256,8 +256,14 @@
           </div>
 
           <div class="px-4 py-2.5 bg-stone-50 border-b border-stone-100 grid grid-cols-2 gap-2">
-            <input id="customer-name" type="text" placeholder="Pelanggan / No. Meja"
-              class="px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-red-600" />
+            <div class="flex items-center gap-1 min-w-0">
+              <input id="customer-name" type="text" placeholder="Pelanggan / No. Meja"
+                class="w-full min-w-0 px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-red-600" />
+              <button type="button" id="open-customer-book-btn" title="Daftar Pelanggan / Kontak HP"
+                class="shrink-0 px-2 py-1.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-stone-700 text-xs font-semibold flex items-center justify-center">
+                <i data-lucide="contact" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
             <select id="order-type" class="px-2.5 py-1.5 rounded-lg border border-stone-200 bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-red-600">
               <option value="Dine-in">Dine-in</option>
               <option value="Takeaway">Takeaway / Bungkus</option>
@@ -1663,6 +1669,181 @@ function doGet(e) {
         return btoa(bin);
       }
 
+
+      // --- DAFTAR PELANGGAN & KONTAK HP (NO HP HANYA DI APLIKASI, TIDAK MUNCUL DI STRUK) ---
+      let activeCustomerPhone = '';
+      function getSavedCustomers() {
+        try {
+          const raw = localStorage.getItem('pos_bunderan_customers');
+          const arr = raw ? JSON.parse(raw) : [];
+          return Array.isArray(arr) ? arr : [];
+        } catch (_) { return []; }
+      }
+      function saveCustomersList(list) {
+        localStorage.setItem('pos_bunderan_customers', JSON.stringify(list || []));
+      }
+      async function pickContactFromPhone() {
+        const nativePlugin = getNativeBtPlugin();
+        if (nativePlugin && typeof nativePlugin.pickContact === 'function') {
+          try {
+            const res = await nativePlugin.pickContact();
+            if (res && (res.name || res.phone)) {
+              return { name: String(res.name || '').trim() || 'Pelanggan', phone: String(res.phone || '').trim() };
+            }
+          } catch (err) {
+            const msg = err && err.message ? err.message : String(err || '');
+            if (msg && !msg.toLowerCase().includes('batal') && !msg.toLowerCase().includes('cancel')) {
+              showToast('Gagal ambil kontak: ' + msg, 'error');
+            }
+            return null;
+          }
+        } else if (navigator.contacts && typeof navigator.contacts.select === 'function') {
+          try {
+            const picked = await navigator.contacts.select(['name', 'tel'], { multiple: false });
+            if (picked && picked.length) {
+              const c = picked[0];
+              return {
+                name: (c.name && c.name[0]) ? String(c.name[0]).trim() : 'Pelanggan',
+                phone: (c.tel && c.tel[0]) ? String(c.tel[0]).trim() : ''
+              };
+            }
+          } catch (err) {
+            showToast('Ambil kontak HP dibatalkan', 'info');
+            return null;
+          }
+        } else {
+          showToast('Fitur ambil kontak HP otomatis tersedia di aplikasi APK / Chrome Android', 'info');
+          return null;
+        }
+        return null;
+      }
+
+      function openCustomerBookModal() {
+        const prev = document.getElementById('customer-book-modal');
+        if (prev) prev.remove();
+        const modal = document.createElement('div');
+        modal.id = 'customer-book-modal';
+        modal.className = 'fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4';
+
+        const renderBody = () => {
+          const list = getSavedCustomers();
+          const q = (modal.querySelector('#cust-search-input')?.value || '').trim().toLowerCase();
+          const filtered = list.filter(c =>
+            (c.name || '').toLowerCase().includes(q) || (c.phone || '').toLowerCase().includes(q)
+          );
+          const rowsHtml = filtered.length
+            ? filtered.map(c => `
+                <div class="p-2.5 rounded-xl border border-stone-200 bg-white flex items-center justify-between gap-2">
+                  <button type="button" data-pick-cust="${escapeHtml(c.id)}" class="flex-1 text-left min-w-0">
+                    <div class="font-bold text-stone-800 text-xs truncate">${escapeHtml(c.name)}</div>
+                    <div class="text-[11px] text-stone-500 truncate">${escapeHtml(c.phone || 'Tanpa nomor HP')}</div>
+                  </button>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" data-edit-cust="${escapeHtml(c.id)}" class="px-2 py-1 rounded-lg border border-stone-200 text-[11px] font-semibold text-stone-700 hover:bg-stone-100">Edit Nama</button>
+                    <button type="button" data-del-cust="${escapeHtml(c.id)}" class="px-2 py-1 rounded-lg border border-red-200 text-[11px] font-semibold text-red-700 hover:bg-red-50">Hapus</button>
+                  </div>
+                </div>
+              `).join('')
+            : '<p class="text-center text-xs text-stone-400 py-6">Belum ada daftar pelanggan tersimpan.</p>';
+          const box = modal.querySelector('#cust-list-box');
+          if (box) box.innerHTML = rowsHtml;
+
+          modal.querySelectorAll('[data-pick-cust]').forEach(btn => {
+            btn.onclick = () => {
+              const id = btn.getAttribute('data-pick-cust');
+              const found = getSavedCustomers().find(x => x.id === id);
+              if (found) {
+                document.getElementById('customer-name').value = found.name;
+                activeCustomerPhone = found.phone || '';
+                showToast(`Pelanggan dipilih: ${found.name}`);
+                modal.remove();
+              }
+            };
+          });
+          modal.querySelectorAll('[data-edit-cust]').forEach(btn => {
+            btn.onclick = () => {
+              const id = btn.getAttribute('data-edit-cust');
+              const curList = getSavedCustomers();
+              const found = curList.find(x => x.id === id);
+              if (!found) return;
+              const newName = prompt('Edit nama pelanggan di aplikasi (tidak mengubah kontak HP):', found.name);
+              if (newName !== null && newName.trim()) {
+                found.name = newName.trim();
+                saveCustomersList(curList);
+                renderBody();
+                showToast('Nama pelanggan diperbarui di aplikasi');
+              }
+            };
+          });
+          modal.querySelectorAll('[data-del-cust]').forEach(btn => {
+            btn.onclick = () => {
+              const id = btn.getAttribute('data-del-cust');
+              saveCustomersList(getSavedCustomers().filter(x => x.id !== id));
+              renderBody();
+            };
+          });
+        };
+
+        modal.innerHTML = `
+          <div class="bg-white rounded-2xl w-full max-w-md shadow-xl overflow-hidden flex flex-col max-h-[85vh]">
+            <div class="px-5 py-3.5 border-b border-stone-100 flex items-center justify-between">
+              <div>
+                <h3 class="font-bold text-stone-800 text-sm">Daftar Pelanggan</h3>
+                <p class="text-[11px] text-stone-500">Nomor HP hanya tersimpan di aplikasi (tidak dicetak di struk)</p>
+              </div>
+              <button type="button" id="cust-modal-close" class="w-8 h-8 rounded-full bg-stone-100 text-stone-600 font-bold">✕</button>
+            </div>
+            <div class="p-4 space-y-3 overflow-y-auto">
+              <div class="flex gap-2">
+                <button type="button" id="pick-phone-contact-btn" class="flex-1 py-2 px-3 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+                  + Ambil dari Kontak HP
+                </button>
+                <button type="button" id="add-manual-cust-btn" class="py-2 px-3 rounded-xl border border-stone-300 bg-white hover:bg-stone-100 text-stone-700 text-xs font-semibold">
+                  + Ketik Manual
+                </button>
+              </div>
+              <input id="cust-search-input" type="text" placeholder="Cari nama atau nomor HP..." class="w-full px-3 py-2 rounded-xl border border-stone-200 bg-stone-50 text-xs focus:outline-none focus:ring-2 focus:ring-red-600" />
+              <div id="cust-list-box" class="space-y-2"></div>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(modal);
+        renderBody();
+
+        modal.querySelector('#cust-modal-close').onclick = () => modal.remove();
+        modal.querySelector('#cust-search-input').oninput = () => renderBody();
+        modal.querySelector('#pick-phone-contact-btn').onclick = async () => {
+          const picked = await pickContactFromPhone();
+          if (!picked) return;
+          const editedName = prompt('Nama pelanggan di aplikasi (boleh diedit, kontak HP asli tidak berubah):', picked.name);
+          const finalName = (editedName !== null && editedName.trim()) ? editedName.trim() : picked.name;
+          const cur = getSavedCustomers();
+          const existing = picked.phone ? cur.find(x => x.phone === picked.phone) : null;
+          if (existing) {
+            existing.name = finalName;
+          } else {
+            cur.unshift({ id: 'cust_' + Date.now(), name: finalName, phone: picked.phone || '' });
+          }
+          saveCustomersList(cur);
+          document.getElementById('customer-name').value = finalName;
+          activeCustomerPhone = picked.phone || '';
+          renderBody();
+          showToast(`Kontak disimpan: ${finalName}`);
+        };
+        modal.querySelector('#add-manual-cust-btn').onclick = () => {
+          const n = prompt('Nama pelanggan:');
+          if (!n || !n.trim()) return;
+          const p = prompt('Nomor HP / WhatsApp (opsional, tidak muncul di struk):') || '';
+          const cur = getSavedCustomers();
+          cur.unshift({ id: 'cust_' + Date.now(), name: n.trim(), phone: p.trim() });
+          saveCustomersList(cur);
+          document.getElementById('customer-name').value = n.trim();
+          activeCustomerPhone = p.trim();
+          renderBody();
+          showToast(`Pelanggan ditambahkan: ${n.trim()}`);
+        };
+      }
+
       function getNativeBtPlugin() {
         return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BluetoothPrinter
           ? window.Capacitor.Plugins.BluetoothPrinter
@@ -2326,6 +2507,27 @@ function doGet(e) {
       async function registerBiometricForCurrentUser() {
         const u = state.currentUser;
         if (!u) return;
+        const nativePlugin = getNativeBtPlugin();
+        if (nativePlugin && typeof nativePlugin.authenticateBiometric === 'function') {
+          try {
+            await nativePlugin.authenticateBiometric({
+              title: 'Aktifkan Sidik Jari',
+              subtitle: state.settings.storeName || 'BGB POS'
+            });
+            const prev = getBiometricConfig();
+            saveBiometricConfig({ ...prev, enabled: true, credId: 'native-android', email: u.email });
+            updateBiometricUI();
+            showToast('Sidik Jari / Face Unlock berhasil diaktifkan di HP ini!');
+          } catch (err) {
+            const msg = err && err.message ? err.message : String(err || '');
+            if (msg && !msg.toLowerCase().includes('batal') && !msg.toLowerCase().includes('cancel')) {
+              showToast('Gagal aktifkan Sidik Jari: ' + msg, 'error');
+            } else {
+              showToast('Pendaftaran Sidik Jari dibatalkan', 'info');
+            }
+          }
+          return;
+        }
         if (!window.PublicKeyCredential || !navigator.credentials) {
           showToast('Browser/HP ini tidak mendukung Sidik Jari WebAuthn (pastikan buka lewat HTTPS)', 'error');
           return;
@@ -2362,6 +2564,33 @@ function doGet(e) {
         const cfg = getBiometricConfig();
         if (!cfg.enabled || !cfg.credId || !cfg.email) {
           showToast('Sidik Jari belum diaktifkan di HP ini', 'info');
+          return;
+        }
+        const nativePlugin = getNativeBtPlugin();
+        if (nativePlugin && typeof nativePlugin.authenticateBiometric === 'function' && cfg.credId === 'native-android') {
+          try {
+            await nativePlugin.authenticateBiometric({
+              title: 'Masuk dengan Sidik Jari',
+              subtitle: cfg.email
+            });
+            const matched = state.users.find(u => u.email.toLowerCase() === cfg.email.toLowerCase());
+            if (!matched) { showToast('Akun tidak ditemukan, login dengan PIN dulu', 'error'); return; }
+            state.currentUser = matched;
+            saveState();
+            sessionStorage.setItem('pos_bunderan_unlocked', '1');
+            document.getElementById('login-error').classList.add('hidden');
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('app-shell').classList.remove('hidden');
+            applyRoleUI();
+            switchTab('kasir');
+            pullFromGoogleDrive(true);
+            showToast(`Selamat datang, ${matched.name}`);
+          } catch (err) {
+            const msg = err && err.message ? err.message : String(err || '');
+            if (msg && !msg.toLowerCase().includes('batal') && !msg.toLowerCase().includes('cancel')) {
+              showToast('Verifikasi Sidik Jari gagal, gunakan PIN', 'error');
+            }
+          }
           return;
         }
         if (!window.PublicKeyCredential || !navigator.credentials) {
@@ -3620,6 +3849,8 @@ function doGet(e) {
         document.querySelectorAll('.nav-tab').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
         document.getElementById('mobile-menu-btn').addEventListener('click', () => document.getElementById('mobile-nav').classList.toggle('hidden'));
         document.getElementById('bt-connect-btn').addEventListener('click', connectBluetoothPrinter);
+        const custBookBtn = document.getElementById('open-customer-book-btn');
+        if (custBookBtn) custBookBtn.addEventListener('click', openCustomerBookModal);
 
         document.getElementById('mobile-cart-btn').addEventListener('click', () => {
           const panel = document.getElementById('cart-panel');
