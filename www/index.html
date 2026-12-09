@@ -87,7 +87,7 @@
       <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-[11px] text-amber-900 space-y-1">
         <p class="font-bold">Akun Owner Terdaftar:</p>
         <p>Email: <span class="font-mono font-bold">habibi25robby@gmail.com</span></p>
-        <p>PIN Default: <span class="font-mono font-bold">1234</span> (dapat diubah di Pengaturan)</p>
+        
       </div>
     </div>
   </div>
@@ -3513,7 +3513,7 @@ function doGet(e) {
                     <span class="font-bold text-stone-900">${escapeHtml(u.name)}</span>
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${isOwner ? 'bg-red-700 text-white' : (u.role === 'manajer' ? 'bg-stone-800 text-white' : 'bg-stone-200 text-stone-700')}">${isOwner ? 'Owner' : (u.role === 'manajer' ? 'Manajer' : 'Kasir')}</span>
                   </div>
-                  <p class="text-[11px] text-stone-600 truncate mt-0.5">${escapeHtml(u.email)} • PIN: <span class="font-mono font-bold">${escapeHtml(u.pin)}</span></p>
+                  <p class="text-[11px] text-stone-600 truncate mt-0.5">${escapeHtml(u.email)} • PIN: <span class="font-mono font-bold tracking-widest">••••••</span></p>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
                   <button type="button" data-edit-user="${escapeHtml(u.id)}" class="px-2.5 py-1 rounded-lg border border-stone-300 bg-white text-stone-700 font-semibold">Edit</button>
@@ -3563,13 +3563,20 @@ function doGet(e) {
 
       function bindEvents() {
         // LOGIN STRICT (Email harus terdaftar & PIN cocok)
-        document.getElementById('login-form').addEventListener('submit', e => {
+        document.getElementById('login-form').addEventListener('submit', async e => {
           e.preventDefault();
           const email = document.getElementById('login-email-input').value.trim().toLowerCase();
           const pin = document.getElementById('login-pin-input').value.trim();
           const errEl = document.getElementById('login-error');
+          const submitBtn = e.target.querySelector('button[type="submit"]');
 
-          const matched = state.users.find(u => u.email.toLowerCase() === email);
+          let matched = state.users.find(u => u.email.toLowerCase() === email);
+          if ((!matched || matched.pin !== pin) && state.driveUrl) {
+            if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Memeriksa akun...'; }
+            try { await pullFromGoogleDrive(true); } catch (_) {}
+            if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Masuk ke Aplikasi Kasir'; }
+            matched = state.users.find(u => u.email.toLowerCase() === email);
+          }
           if (!matched) {
             errEl.textContent = 'Email belum terdaftar. Hubungi Owner untuk mendaftarkan email Anda.';
             errEl.classList.remove('hidden');
@@ -4511,8 +4518,11 @@ function doGet(e) {
         applyRoleUI();
         switchTab('kasir');
         pullFromGoogleDrive(true);
-      } else if (state.currentUser && mustLock) {
-        document.getElementById('login-email-input').value = state.currentUser.email;
+      } else {
+        if (state.currentUser && mustLock) {
+          document.getElementById('login-email-input').value = state.currentUser.email;
+        }
+        pullFromGoogleDrive(true).then(() => renderQuickAccounts()).catch(() => {});
       }
       lucide.createIcons();
     })();
