@@ -1,6 +1,6 @@
 {
   "appId": "com.bebekbunderan.pos",
-  "appName": "POS Bebek Bunderan",
+  "appName": "BGB POS",
   "webDir": "www",
   "bundledWebRuntime": false,
   "android": {
