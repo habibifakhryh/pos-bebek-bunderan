@@ -78,6 +78,7 @@ jobs:
             import android.provider.ContactsContract;
             import android.util.Base64;
             import androidx.activity.result.ActivityResult;
+            import androidx.core.content.FileProvider;
             import com.getcapacitor.JSArray;
             import com.getcapacitor.JSObject;
             import com.getcapacitor.PermissionState;
@@ -324,6 +325,43 @@ jobs:
                 }
 
                 @PluginMethod
+                public void shareImage(PluginCall call) {
+                    String b64 = call.getString("base64");
+                    String fileName = call.getString("fileName", "Struk-BGB.png");
+                    String text = call.getString("text", "");
+                    if (b64 == null || b64.isEmpty()) {
+                        call.reject("Data gambar kosong");
+                        return;
+                    }
+                    try {
+                        int comma = b64.indexOf(',');
+                        if (comma >= 0) b64 = b64.substring(comma + 1);
+                        byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+                        File dir = new File(getContext().getCacheDir(), "shared_receipts");
+                        if (!dir.exists()) dir.mkdirs();
+                        String safeName = fileName.replaceAll("[^a-zA-Z0-9._-]", "_");
+                        if (!safeName.endsWith(".png")) safeName += ".png";
+                        File outFile = new File(dir, safeName);
+                        try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                            fos.write(bytes);
+                        }
+                        Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", outFile);
+                        Intent sendIntent = new Intent(Intent.ACTION_SEND);
+                        sendIntent.setType("image/png");
+                        sendIntent.putExtra(Intent.EXTRA_STREAM, uri);
+                        if (text != null && !text.isEmpty()) {
+                            sendIntent.putExtra(Intent.EXTRA_TEXT, text);
+                        }
+                        sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        Intent chooser = Intent.createChooser(sendIntent, "Kirim Struk ke WhatsApp");
+                        getActivity().runOnUiThread(() -> getActivity().startActivity(chooser));
+                        call.resolve();
+                    } catch (Exception e) {
+                        call.reject("Gagal share gambar: " + e.getMessage());
+                    }
+                }
+
+                @PluginMethod
                 public void exitApp(PluginCall call) {
                     if (getActivity() != null) {
                         getActivity().runOnUiThread(() -> getActivity().finish());
@@ -418,6 +456,19 @@ jobs:
           ''').lstrip()
           with open(os.path.join(pkg_dir, "MainActivity.java"), "w", encoding="utf-8") as f:
               f.write(main_act)
+          xml_dir = "android/app/src/main/res/xml"
+          os.makedirs(xml_dir, exist_ok=True)
+          fp_path = os.path.join(xml_dir, "file_paths.xml")
+          fp_xml = textwrap.dedent('''
+            <?xml version="1.0" encoding="utf-8"?>
+            <paths xmlns:android="http://schemas.android.com/apk/res/android">
+                <external-path name="my_images" path="." />
+                <cache-path name="shared_receipts" path="shared_receipts/" />
+                <files-path name="ota_files" path="." />
+            </paths>
+          ''').lstrip()
+          with open(fp_path, "w", encoding="utf-8") as f:
+              f.write(fp_xml)
           PYEOF
           rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher*.xml || true
           for d in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
@@ -432,9 +483,10 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/BGB-POS.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: POS-Bebek-Bunderan-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/debug/BGB-POS.apk
