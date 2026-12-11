@@ -324,6 +324,14 @@ jobs:
                 }
 
                 @PluginMethod
+                public void exitApp(PluginCall call) {
+                    if (getActivity() != null) {
+                        getActivity().runOnUiThread(() -> getActivity().finish());
+                    }
+                    call.resolve();
+                }
+
+                @PluginMethod
                 public void applyOtaUpdate(PluginCall call) {
                     String html = call.getString("html");
                     if (html == null || html.isEmpty()) {
@@ -378,6 +386,7 @@ jobs:
             package com.bebekbunderan.pos;
 
             import android.os.Bundle;
+            import androidx.activity.OnBackPressedCallback;
             import com.getcapacitor.BridgeActivity;
             import java.io.File;
 
@@ -391,6 +400,19 @@ jobs:
                     if (otaIndex.exists() && this.bridge != null) {
                         this.bridge.setServerBasePath(otaDir.getAbsolutePath());
                     }
+                    getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+                        @Override
+                        public void handleOnBackPressed() {
+                            if (bridge != null && bridge.getWebView() != null) {
+                                bridge.getWebView().post(() ->
+                                    bridge.getWebView().evaluateJavascript(
+                                        "window.dispatchEvent(new CustomEvent('bgbBackPressed'));",
+                                        null
+                                    )
+                                );
+                            }
+                        }
+                    });
                 }
             }
           ''').lstrip()
