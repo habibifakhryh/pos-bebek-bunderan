@@ -917,10 +917,18 @@
 
           <div id="bk-hero-daily-safe-box" class="bg-amber-50/70 border-t border-amber-100 px-4 py-2.5 flex items-center justify-between gap-2">
             <div class="min-w-0">
-              <p class="text-[11px] font-extrabold text-amber-950">Jatah Aman Hari Ini</p>
+              <p class="text-[11px] font-extrabold text-amber-950">Jatah Aman Hari Ini <span class="font-semibold text-amber-800/80">(rem harian)</span></p>
               <p id="bk-hero-daily-safe-sub" class="hidden"></p>
             </div>
             <span id="bk-hero-daily-safe-val" class="text-sm sm:text-base font-extrabold text-amber-900 shrink-0">Rp 0 &mdash; Tahan</span>
+          </div>
+
+          <div id="bk-hero-monthly-owner-box" class="bg-emerald-50/60 border-t border-emerald-100 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-[11px] font-extrabold text-emerald-950">Hak Owner Bulan Ini <span class="font-semibold text-emerald-800/80">(65% &minus; prive)</span></p>
+              <p id="bk-hero-monthly-owner-sub" class="text-[10px] text-emerald-900/80 mt-0.5">Menghitung bulan berjalan...</p>
+            </div>
+            <span id="bk-hero-monthly-owner-val" class="text-sm sm:text-base font-extrabold text-emerald-800 shrink-0">Rp 0</span>
           </div>
 
           <div class="bg-stone-50/70 border-t border-stone-100 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
@@ -1463,9 +1471,7 @@
                 <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
                   Simpan &amp; Sinkron Drive
                 </button>
-                <button type="button" id="push-config-now-btn" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">
-                  Upload Menu &amp; Akun ke Drive
-                </button>
+                <button type="button" id="push-config-now-btn" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Sinkronkan Ke Drive</button>
                 <button type="button" id="copy-gas-code-btn" class="px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 hover:bg-amber-100 text-xs font-semibold">
                   Salin Kode Apps Script
                 </button>
@@ -1595,6 +1601,24 @@
 
         <!-- SUB-HALAMAN 6: BACKUP, UPDATE & RESET -->
         <div data-settings-section="sistem" class="settings-section hidden bg-white rounded-2xl border border-stone-200 p-5 shadow-xs space-y-4 max-w-2xl">
+          <div class="space-y-2.5 pb-3 border-b border-stone-100">
+            <div>
+              <p class="text-sm font-bold text-stone-900">Folder Download File</p>
+              <p class="text-xs text-stone-500">Atur subfolder khusus di dalam folder Download supaya file CSV, Backup JSON, dan chat .txt tidak tercampur dengan file lain.</p>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="download-folder-input" type="text" maxlength="40" placeholder="BGB-POS" class="flex-1 px-3 py-2 rounded-xl border border-stone-300 bg-white text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-red-600" />
+              <button type="button" id="save-download-folder-btn" class="px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0">
+                <i data-lucide="folder-check" class="w-3.5 h-3.5"></i> Simpan Folder
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p id="download-folder-preview" class="text-[11px] font-semibold text-stone-600">Lokasi simpan (APK): <span class="font-mono text-stone-900">Download/BGB-POS/</span></p>
+              <button type="button" id="test-download-file-btn" class="px-3 py-1.5 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-semibold inline-flex items-center gap-1.5">
+                <i data-lucide="file-check" class="w-3.5 h-3.5"></i> Tes Download File
+              </button>
+            </div>
+          </div>
           <div class="space-y-2">
             <p class="text-sm font-bold text-stone-900">Backup &amp; Pulihkan Data Lokal (.JSON)</p>
             <p class="text-xs text-stone-500">Simpan cadangan semua menu, transaksi, dan pengaturan ke file JSON.</p>
@@ -1606,12 +1630,16 @@
                 <i data-lucide="upload" class="w-3.5 h-3.5"></i> Pulihkan Backup JSON
                 <input id="import-json-backup-input" type="file" accept=".json,application/json" class="hidden" />
               </label>
+              <button type="button" id="sync-ai-drive-now-btn" class="owner-only px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5">
+                <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i> Sinkronkan Ke Drive
+              </button>
             </div>
+            <p class="text-[11px] text-stone-500">Menyinkronkan semuanya sekaligus ke Google Drive: transaksi, buku kas, open bill, shift sekarang, hutang &amp; piutang, menu, pengaturan, 3 API Key (Gemini, OpenAI, Claude), serta Chat AI hari ini dan arsip 14 hari terakhir.</p>
           </div>
           <div class="pt-3 border-t border-stone-100 space-y-2">
             <div class="flex items-center justify-between gap-2">
               <p class="text-sm font-bold text-stone-900">Update Aplikasi Kasir</p>
-              <span id="app-version-label" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-stone-100 text-stone-600">v2026.12.12.173</span>
+              <span id="app-version-label" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-stone-100 text-stone-600">v2026.12.12.177</span>
             </div>
             <p class="text-xs text-stone-500">Perbarui tampilan &amp; fitur terbaru langsung dari server tanpa perlu uninstall aplikasi.</p>
             <div class="flex flex-wrap gap-2">
@@ -4567,18 +4595,33 @@ function doGet(e) {
         });
       }
 
-      async function saveBlobUniversal(blob, fileName, mimeType, title) {
+      function getSanitizedDownloadFolder(raw) {
+        const base = (raw !== undefined ? String(raw) : String(state?.settings?.downloadFolder || 'BGB-POS')).trim();
+        const clean = base.replace(/\.\./g, '').replace(/[^a-zA-Z0-9._\/ -]/g, '_').replace(/\/+/g, '/').replace(/^\/|\/$/g, '');
+        return clean || 'BGB-POS';
+      }
+
+      async function saveBlobUniversal(blob, fileName, mimeType, title, opts) {
         if (!blob) return false;
+        const folder = getSanitizedDownloadFolder();
+        const shareAfterSave = Boolean(opts && opts.shareAfterSave);
         const btPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BluetoothPrinter;
         if (btPlugin && typeof btPlugin.saveFile === 'function') {
           try {
             const b64 = await blobToBase64(blob);
-            await btPlugin.saveFile({
+            const res = await btPlugin.saveFile({
               base64: b64,
               fileName: String(fileName || 'BGB-File.txt'),
               mimeType: mimeType || blob.type || 'application/octet-stream',
-              title: title || 'Simpan / Bagikan File'
+              title: title || 'Simpan / Bagikan File',
+              folder,
+              shareAfterSave
             });
+            if (res && res.savedPath && typeof showToast === 'function') {
+              showToast(`Tersimpan di ${res.savedPath}`, 'info');
+            } else if (typeof showToast === 'function') {
+              showToast(`File ${fileName || 'BGB-File.txt'} siap disimpan.`, 'info');
+            }
             return true;
           } catch (err) {
             console.warn('Native saveFile failed, falling back to browser download:', err);
@@ -5797,8 +5840,29 @@ function doGet(e) {
           payload.aiChatState = getSlimAiHistoryPayload();
         }
         try {
+          if (typeof aiChatArchives === 'object' && aiChatArchives) {
+            const arcKeys = Object.keys(aiChatArchives).sort().slice(-14);
+            if (arcKeys.length) {
+              const slimArc = {};
+              arcKeys.forEach(k => {
+                const day = aiChatArchives[k];
+                if (!day || !Array.isArray(day.messages)) return;
+                const s = (typeof slimAiMessagesArray === 'function')
+                  ? slimAiMessagesArray(day.messages, Array.isArray(day.batches) ? day.batches : [])
+                  : { messages: day.messages, batches: Array.isArray(day.batches) ? day.batches : [] };
+                slimArc[k] = { dayKey: k, messages: s.messages, batches: s.batches };
+              });
+              if (Object.keys(slimArc).length) payload.aiChatArchives = slimArc;
+            }
+          }
+        } catch (_) {}
+        try {
           const gk = localStorage.getItem('pos_bunderan_gemini_key_v1') || '';
+          const ok = localStorage.getItem('pos_bunderan_openai_key_v1') || '';
+          const ck = localStorage.getItem('pos_bunderan_claude_key_v1') || '';
           if (gk) payload.geminiApiKey = gk;
+          if (ok) payload.openAiApiKey = ok;
+          if (ck) payload.claudeApiKey = ck;
         } catch (_) {}
         return payload;
       }
@@ -5902,14 +5966,43 @@ function doGet(e) {
         if (cfg.aiChatState && typeof applyRemoteAiChatHistory === 'function') {
           if (applyRemoteAiChatHistory(cfg.aiChatState)) changed = true;
         }
-        if (cfg.geminiApiKey && typeof cfg.geminiApiKey === 'string') {
+        if (cfg.aiChatArchives && typeof cfg.aiChatArchives === 'object' && typeof aiChatArchives === 'object') {
           try {
-            if (localStorage.getItem('pos_bunderan_gemini_key_v1') !== cfg.geminiApiKey) {
-              localStorage.setItem('pos_bunderan_gemini_key_v1', cfg.geminiApiKey);
-              if (typeof refreshGeminiKeyStatus === 'function') refreshGeminiKeyStatus();
+            let arcChanged = false;
+            Object.keys(cfg.aiChatArchives).forEach(dk => {
+              const remDay = cfg.aiChatArchives[dk];
+              if (!remDay || !Array.isArray(remDay.messages) || !remDay.messages.length) return;
+              const locDay = aiChatArchives[dk];
+              const locLast = (locDay && Array.isArray(locDay.messages) && locDay.messages.length) ? Number(locDay.messages[locDay.messages.length - 1].ts || 0) : 0;
+              const remLast = Number(remDay.messages[remDay.messages.length - 1].ts || 0);
+              if (!locDay || !Array.isArray(locDay.messages) || !locDay.messages.length || remLast > locLast) {
+                aiChatArchives[dk] = remDay;
+                arcChanged = true;
+              }
+            });
+            if (arcChanged && typeof saveAiChatArchives === 'function') {
+              saveAiChatArchives();
               changed = true;
             }
           } catch (_) {}
+        }
+        const keySyncPairs = [
+          ['geminiApiKey', 'pos_bunderan_gemini_key_v1'],
+          ['openAiApiKey', 'pos_bunderan_openai_key_v1'],
+          ['claudeApiKey', 'pos_bunderan_claude_key_v1']
+        ];
+        keySyncPairs.forEach(([field, storageKey]) => {
+          if (cfg[field] && typeof cfg[field] === 'string') {
+            try {
+              if (localStorage.getItem(storageKey) !== cfg[field]) {
+                localStorage.setItem(storageKey, cfg[field]);
+                changed = true;
+              }
+            } catch (_) {}
+          }
+        });
+        if (changed && typeof refreshGeminiKeyStatus === 'function') {
+          try { refreshGeminiKeyStatus(); } catch (_) {}
         }
         // Master HPP v2026.12.12.4 sudah tersinkron; jangan timpa harga menu yang sudah diedit user
         return changed;
@@ -7879,6 +7972,51 @@ function doGet(e) {
             dSafeValEl.textContent = formatRp(todaySafe65);
             const openWarn = shiftStillOpen ? ' • Shift masih buka' : '';
             dSafeSubEl.textContent = `65% × (Laba kotor ${formatRp(todayGross)} − Cadangan ${formatRp(dailyFc)} − Prive ${formatRp(todayPrive)})${openWarn}.`;
+          }
+        }
+
+        // Hak Owner Bulan Ini (akumulasi bulanan: 65% estimasi laba bersih bulan berjalan − prive bulan ini)
+        const monthWibKey = todayWibKey.slice(0, 7);
+        const monthTrxs = (state.transactions || []).filter(t => t.paymentStatus !== 'void' && toWibIso(t.dateIso).slice(0, 7) === monthWibKey);
+        const monthCash = (state.expenses || []).map(normalizeCashEntry).filter(c => toWibIso(c.dateIso).slice(0, 7) === monthWibKey);
+        const monthOpenDaySet = new Set();
+        let monthRev = 0, monthTax = 0, monthCost = 0;
+        monthTrxs.forEach(t => {
+          monthOpenDaySet.add(toWibIso(t.dateIso).slice(0, 10));
+          const paid = getPaidAmount(t);
+          const r = (t.paymentStatus === 'dp' && Number(t.total) > 0) ? Math.min(1, paid / Number(t.total)) : 1;
+          monthRev += paid;
+          monthTax += Math.round((Number(t.tax) || 0) * r);
+          monthCost += (Number(t.costTotal) || 0);
+        });
+        const monthOmzetNet = Math.max(0, monthRev - monthTax);
+        const monthGross = monthOmzetNet - monthCost;
+        const monthOpenDays = monthOpenDaySet.size;
+        const monthFixedReserve = monthOpenDays * dailyFc;
+        const monthNetEst = monthGross - monthFixedReserve;
+        const monthShare65 = monthNetEst > 0 ? Math.round(monthNetEst * 0.65) : 0;
+        const monthReserve35 = monthNetEst > 0 ? (monthNetEst - monthShare65) : 0;
+        const monthPrive = monthCash.filter(x => x.entryType === 'prive').reduce((s, x) => s + (Number(x.amount) || 0), 0);
+        const monthOwnerRem = monthShare65 - monthPrive;
+        const mOwnerBoxEl = document.getElementById('bk-hero-monthly-owner-box');
+        const mOwnerValEl = document.getElementById('bk-hero-monthly-owner-val');
+        const mOwnerSubEl = document.getElementById('bk-hero-monthly-owner-sub');
+        if (mOwnerBoxEl && mOwnerValEl && mOwnerSubEl) {
+          if (monthTrxs.length === 0) {
+            mOwnerBoxEl.className = 'bg-stone-50/75 border-t border-stone-100 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2';
+            mOwnerValEl.className = 'text-sm sm:text-base font-extrabold text-stone-600 shrink-0';
+            mOwnerValEl.textContent = 'Rp 0 — Tahan';
+            mOwnerSubEl.textContent = `Belum ada penjualan bulan ini (${monthWibKey}).`;
+          } else if (monthOwnerRem < 0) {
+            mOwnerBoxEl.className = 'bg-rose-50/75 border-t border-rose-100 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2';
+            mOwnerValEl.className = 'text-sm sm:text-base font-extrabold text-rose-700 shrink-0';
+            mOwnerValEl.textContent = `Lewat ${formatRp(Math.abs(monthOwnerRem))}`;
+            mOwnerSubEl.textContent = `65% dari laba ${formatRp(Math.max(0, monthNetEst))} = ${formatRp(monthShare65)} • Prive bulan ini ${formatRp(monthPrive)} • Sisa bantalan ${formatRp(monthReserve35)}.`;
+          } else {
+            mOwnerBoxEl.className = 'bg-emerald-50/60 border-t border-emerald-100 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2';
+            mOwnerValEl.className = 'text-sm sm:text-base font-extrabold text-emerald-800 shrink-0';
+            mOwnerValEl.textContent = monthOwnerRem > 0 ? formatRp(monthOwnerRem) : 'Rp 0 — Tahan';
+            mOwnerSubEl.textContent = `Laba bulan ini ${formatRp(monthNetEst)} (${monthOpenDays} hari) • 65%: ${formatRp(monthShare65)} − Prive: ${formatRp(monthPrive)} • Bantalan 35%: ${formatRp(monthReserve35)}.`;
           }
         }
 
@@ -13482,8 +13620,43 @@ function doGet(e) {
                   todayPrive,
                   safeAmount65Pct: dailySafe65,
                   status: todayTrx.length === 0 ? 'TAHAN_BELUM_ADA_PENJUALAN' : (todayBaseSafe <= 0 ? 'TAHAN_MINUS' : 'AMAN_65_PERSEN'),
-                  shiftStillOpen: Boolean(shiftInfo && shiftInfo.isActive)
+                  shiftStillOpen: Boolean(shiftInfo && shiftInfo.isActive),
+                  note: 'Rem pengaman harian, bukan target tarik wajib harian; yang tidak diambil tetap di kas resto.'
                 },
+                ownerMonthlySummary: (() => {
+                  const mKey = todayKey.slice(0, 7);
+                  const mTrx = activeTrx.filter(t => toWibIso(t.dateIso).slice(0, 7) === mKey);
+                  const mDays = new Set();
+                  let mRev = 0, mTax = 0, mCost = 0;
+                  mTrx.forEach(t => {
+                    mDays.add(toWibIso(t.dateIso).slice(0, 10));
+                    const paid = getPaidAmount(t);
+                    const r = (t.paymentStatus === 'dp' && Number(t.total) > 0) ? Math.min(1, paid / Number(t.total)) : 1;
+                    mRev += paid;
+                    mTax += Math.round((Number(t.tax) || 0) * r);
+                    mCost += (Number(t.costTotal) || 0);
+                  });
+                  const mGross = Math.max(0, mRev - mTax) - mCost;
+                  const mFc = mDays.size * dailyFc;
+                  const mNet = mGross - mFc;
+                  const mShare65 = mNet > 0 ? Math.round(mNet * 0.65) : 0;
+                  const mReserve35 = mNet > 0 ? (mNet - mShare65) : 0;
+                  const mPrive = allCashNorm.filter(x => x.entryType === 'prive' && toWibIso(x.dateIso).slice(0, 7) === mKey).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+                  const mRem = mShare65 - mPrive;
+                  return {
+                    monthKey: mKey,
+                    trxCountMonth: mTrx.length,
+                    openDaysWithSales: mDays.size,
+                    monthGrossProfit: mGross,
+                    monthFixedReserve: mFc,
+                    monthEstNetProfit: mNet,
+                    ownerShare65Pct: mShare65,
+                    monthPrive: mPrive,
+                    ownerRemainingToTake: mRem,
+                    restaurantReserve35Pct: mReserve35,
+                    status: mTrx.length === 0 ? 'BELUM_ADA_PENJUALAN' : (mRem < 0 ? 'PRIVE_MELEBIHI_JATAH_65' : (mRem === 0 ? 'TAHAN' : 'BISA_DITARIK_TUTUP_BULAN'))
+                  };
+                })(),
                 freeCashProjection: {
                   availableCashWithoutQrisPending: posAll.drawerNet + posAll.bankNet,
                   pb1Owed,
@@ -13875,7 +14048,13 @@ STRICT DEVELOPER RULES (INTERNAL):
         - **Variance < 0 (kurang, e.g. -9000)**: emit \`add_expense\` (\`entryType: "expense"\`, \`source: "drawer"\`, \`fromDrawer: true\`, \`category: "Operasional / Lainnya"\`, \`amount: Math.abs(variance)\`, \`desc: "Selisih kurang tutup shift DD Mon"\`, \`dateIso: <shift date>\`).
         - **Variance > 0 (lebih, e.g. +2000)**: emit \`add_expense\` (\`entryType: "income"\`, \`source: "drawer"\`, \`fromDrawer: true\`, \`category: "Pemasukan Lainnya"\`, \`amount: variance\`, \`desc: "Selisih lebih tutup shift DD Mon"\`, \`dateIso: <shift date>\`).
     - **If owner uses AI \`end_shift\`**: check if the shift has non-zero variance and owner wants Dompet Resto matched; propose \`add_expense\` alongside \`end_shift\` clearly in the confirmation card instead of silently changing Dompet Resto.
-    - Also remind owner: thermal 58mm printing already converts Unicode fractions (\`½\` -> \`1/2\`, \`¼\` -> \`1/4\`, \`¾\` -> \`3/4\`) automatically since v165.`;
+    - Also remind owner: thermal 58mm printing already converts Unicode fractions (\`½\` -> \`1/2\`, \`¼\` -> \`1/4\`, \`¾\` -> \`3/4\`) automatically since v165.
+18. HAK OWNER BULANAN (65%) & LAMPIRAN E-STATEMENT (v174 — WAJIB):
+    - **Jatah Aman Hari Ini (65%)** (\`bukuKasLive.dailySafeTakeToday\`) adalah **rem pengaman harian**, BUKAN target yang wajib diambil setiap hari dan TIDAK hilang jika tidak diambil — uangnya tetap aman di kas resto sebagai bantalan & modal putar.
+    - **Praktik terbaik untuk pemilik**: karena tidak mengambil uang tiap hari, gunakan pola **gajian / tarik owner 1–2 kali sebulan setelah tutup buku**, dengan tetap menjaga **bantalan kas wajib (minimal 2 sampai 4 minggu biaya operasional & belanja bahan + kewajiban jatuh tempo)**.
+    - Saat ditanya hak tarik bulanan / "kalau tidak diambil sebulan bagaimana?", **SELALU** baca \`bukuKasLive.ownerMonthlySummary\` (\`ownerShare65Pct\` = 65% dari laba bersih bulan berjalan, \`monthPrive\` = total prive bulan ini, \`ownerRemainingToTake\` = sisa hak yang aman ditarik saat tutup bulan, \`restaurantReserve35Pct\` = bantalan resto 35%).
+    - Pengeluaran pribadi kecil dari rekening resto (misalnya GrabFood pribadi, kuota pribadi, uang saku) tetap dicatat sebagai **Prive** supaya otomatis mengurangi jatah 65% owner, bukan menggerus laba operasional resto.
+    - **Lampiran file PDF / e-statement**: UI chat sengaja menyembunyikan isi teks mentah file di balon chat (hanya tampil sebagai chip nama file yang rapi), namun teks **UTUH 100%** tetap dikirim di dalam pesan user (\`[LAMPIRAN FILE: ...]\`). Baca seluruh isi lampiran tersebut secara lengkap & teliti.`;
 
           return `You are the smart AI Owner Assistant for the custom POS app "BGB POS" (${snap.storeName}).
 OUTPUT LANGUAGE RULE (MANDATORY):
@@ -15285,7 +15464,26 @@ ${JSON.stringify(snap)}${(typeof aiAuditFullMode !== 'undefined' && aiAuditFullM
                       if (msg.imageCount > 0) return `<div class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-semibold">&#128247; ${msg.imageCount} foto terkirim</div>`;
                       return '';
                     })()}
-                    ${msg.text ? `<p class="select-text">${escapeHtml(msg.text).replace(/\n/g, '<br>')}</p>` : ''}
+                    ${(() => {
+                      const rawTxt = String(msg.text || '');
+                      let cleanTxt = msg.displayText !== undefined ? String(msg.displayText || '') : rawTxt;
+                      let docChips = Array.isArray(msg.docsMeta) ? msg.docsMeta.slice() : [];
+                      if (!docChips.length && rawTxt.includes('[LAMPIRAN FILE:')) {
+                        const parts = rawTxt.split(/\n\n\[LAMPIRAN FILE:\s*/);
+                        cleanTxt = parts[0].trim();
+                        for (let pIdx = 1; pIdx < parts.length; pIdx++) {
+                          const hdr = parts[pIdx].split(']')[0] || 'Dokumen';
+                          const mName = hdr.replace(/\s*\([^)]*\)\s*$/, '').trim();
+                          const mChars = (hdr.match(/([\d.,]+)\s*karakter/i) || [])[1] || '';
+                          docChips.push({ name: mName, charsLabel: mChars });
+                        }
+                      }
+                      const chipHtml = docChips.length
+                        ? `<div class="flex flex-wrap gap-1.5">${docChips.map(d => `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 border border-white/20 text-[11px] font-semibold text-white max-w-full">&#128196; <span class="truncate max-w-[190px]">${escapeHtml(d.name || 'File')}</span>${d.charsLabel ? ` <span class="text-[10px] text-white/75 font-normal shrink-0">${escapeHtml(d.charsLabel)} kar</span>` : (d.chars ? ` <span class="text-[10px] text-white/75 font-normal shrink-0">${Number(d.chars).toLocaleString('id-ID')} kar</span>` : '')}</span>`).join('')}</div>`
+                        : '';
+                      const textHtml = cleanTxt ? `<p class="select-text">${escapeHtml(cleanTxt).replace(/\n/g, '<br>')}</p>` : '';
+                      return chipHtml + textHtml;
+                    })()}
                   </div>
                   <div class="flex items-center gap-2 pr-1">
                     <span class="text-[10px] text-stone-400 font-medium">${escapeHtml(formatAiChatTime(msg.ts))}</span>
@@ -15932,6 +16130,10 @@ ${JSON.stringify(snap)}${(typeof aiAuditFullMode !== 'undefined' && aiAuditFullM
           aiChatHistory.push({
             role: 'user',
             text: userMsgText,
+            ...(docs.length ? {
+              displayText: baseUserText,
+              docsMeta: docs.map(d => ({ name: d.name, chars: d.chars }))
+            } : {}),
             images: imgs,
             imageCount: imgs.length,
             ...(mediaKey ? { mediaKey } : {}),
@@ -17599,6 +17801,70 @@ ${JSON.stringify(snap)}${(typeof aiAuditFullMode !== 'undefined' && aiAuditFullM
             }
           });
         }
+
+        // Folder Download File (Settings -> Sistem)
+        (function initDownloadFolderSettings() {
+          const inputEl = document.getElementById('download-folder-input');
+          const previewEl = document.getElementById('download-folder-preview');
+          const saveBtn = document.getElementById('save-download-folder-btn');
+          const testBtn = document.getElementById('test-download-file-btn');
+          if (!inputEl) return;
+          const renderPreview = (val) => {
+            const safe = getSanitizedDownloadFolder(val);
+            if (previewEl) previewEl.innerHTML = `Lokasi simpan (APK): <span class="font-mono text-stone-900">Download/${escapeHtml(safe)}/</span>`;
+          };
+          inputEl.value = getSanitizedDownloadFolder();
+          renderPreview(inputEl.value);
+          inputEl.addEventListener('input', () => renderPreview(inputEl.value));
+          saveBtn?.addEventListener('click', () => {
+            const safe = getSanitizedDownloadFolder(inputEl.value);
+            if (!state.settings) state.settings = {};
+            state.settings.downloadFolder = safe;
+            inputEl.value = safe;
+            renderPreview(safe);
+            saveState();
+            showToast(`Folder download diatur ke Download/${safe}/`, 'info');
+          });
+          testBtn?.addEventListener('click', async () => {
+            const safe = getSanitizedDownloadFolder(inputEl.value);
+            if (!state.settings) state.settings = {};
+            state.settings.downloadFolder = safe;
+            inputEl.value = safe;
+            renderPreview(safe);
+            saveState();
+            const nowLabel = toWibIso(new Date().toISOString()).replace('T', ' ').slice(0, 19) + ' WIB';
+            const content = `Tes Download BGB POS Berhasil!\nWaktu: ${nowLabel}\nFolder: Download/${safe}/\nVersi: v2026.12.12.177\n`;
+            const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+            const fname = `Tes-Download-BGB-POS-${getLocalDateKey()}.txt`;
+            await saveBlobUniversal(blob, fname, 'text/plain', 'Tes Simpan File');
+          });
+        })();
+
+        document.getElementById('sync-ai-drive-now-btn')?.addEventListener('click', async () => {
+          if (!state.driveUrl) {
+            showToast('Hubungkan URL Google Apps Script dulu di Pengaturan.', 'error');
+            return;
+          }
+          if (!navigator.onLine) {
+            showToast('Tidak ada koneksi internet untuk sinkronisasi ke Drive.', 'error');
+            return;
+          }
+          const btn = document.getElementById('sync-ai-drive-now-btn');
+          if (btn) btn.disabled = true;
+          try {
+            if (typeof flushPendingSyncQueue === 'function') await flushPendingSyncQueue(true);
+            if (typeof saveAiChatHistory === 'function') saveAiChatHistory(false);
+            await pushConfigToGoogleDrive(false);
+            const heldCount = Array.isArray(state.heldOrders) ? state.heldOrders.length : 0;
+            const arcCount = (typeof aiChatArchives === 'object' && aiChatArchives) ? Object.keys(aiChatArchives).length : 0;
+            const shiftLabel = (typeof isShiftActive === 'function' && isShiftActive()) ? 'aktif' : 'tutup';
+            showToast(`Semua data tersinkron ke Drive! (Open bill: ${heldCount} • Shift: ${shiftLabel} • Chat AI: ${(aiChatHistory || []).length} pesan • Arsip: ${arcCount} hari)`, 'info');
+          } catch (err) {
+            showToast('Gagal sinkronisasi ke Drive: ' + (err?.message || err), 'error');
+          } finally {
+            if (btn) btn.disabled = false;
+          }
+        });
 
         document.getElementById('export-json-backup-btn').addEventListener('click', () => {
           const backup = {
