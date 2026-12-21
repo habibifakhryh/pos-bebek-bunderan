@@ -73,9 +73,15 @@ jobs:
             import android.database.Cursor;
             import android.hardware.biometrics.BiometricPrompt;
             import android.net.Uri;
+            import android.content.ContentValues;
             import android.os.Build;
             import android.os.CancellationSignal;
+            import android.os.Environment;
             import android.provider.ContactsContract;
+            import android.provider.MediaStore;
+            import android.provider.OpenableColumns;
+            import java.io.ByteArrayOutputStream;
+            import java.io.InputStream;
             import android.util.Base64;
             import androidx.activity.result.ActivityResult;
             import androidx.core.content.FileProvider;
@@ -358,6 +364,178 @@ jobs:
                         call.resolve();
                     } catch (Exception e) {
                         call.reject("Gagal share gambar: " + e.getMessage());
+                    }
+                }
+
+                @PluginMethod
+                public void saveFile(PluginCall call) {
+                    String b64 = call.getString("base64");
+                    String fileName = call.getString("fileName", "BGB-File.txt");
+                    String mimeType = call.getString("mimeType", "application/octet-stream");
+                    String title = call.getString("title", "Simpan / Bagikan File");
+                    String rawFolder = call.getString("folder", "BGB-POS");
+                    Boolean shareAfterSave = call.getBoolean("shareAfterSave", false);
+                    if (b64 == null || b64.isEmpty()) {
+                        call.reject("Data file kosong");
+                        return;
+                    }
+                    try {
+                        int comma = b64.indexOf(',');
+                        if (comma >= 0) b64 = b64.substring(comma + 1);
+                        byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+                        String safeName = fileName.replaceAll("[^a-zA-Z0-9._-]", "_");
+                        if (safeName.isEmpty()) safeName = "BGB-File.txt";
+                        String safeFolder = rawFolder == null ? "BGB-POS" : rawFolder.trim()
+                            .replace("..", "")
+                            .replaceAll("[^a-zA-Z0-9._/ -]", "_")
+                            .replaceAll("/+", "/")
+                            .replaceAll("^/|/$", "");
+                        if (safeFolder.isEmpty()) safeFolder = "BGB-POS";
+                        String cleanMime = (mimeType != null && !mimeType.isEmpty()) ? mimeType : "application/octet-stream";
+                        String savedPath = "Download/" + safeFolder + "/" + safeName;
+                        boolean savedDirect = false;
+                        Uri savedUri = null;
+                        try {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                ContentValues values = new ContentValues();
+                                values.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
+                                values.put(MediaStore.Downloads.MIME_TYPE, cleanMime);
+                                values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + safeFolder);
+                                values.put(MediaStore.Downloads.IS_PENDING, 1);
+                                Uri itemUri = getContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                                if (itemUri != null) {
+                                    try (OutputStream os = getContext().getContentResolver().openOutputStream(itemUri)) {
+                                        if (os != null) {
+                                            os.write(bytes);
+                                            os.flush();
+                                        }
+                                    }
+                                    ContentValues doneValues = new ContentValues();
+                                    doneValues.put(MediaStore.Downloads.IS_PENDING, 0);
+                                    getContext().getContentResolver().update(itemUri, doneValues, null, null);
+                                    savedUri = itemUri;
+                                    savedDirect = true;
+                                }
+                            } else {
+                                File dlDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), safeFolder);
+                                if (!dlDir.exists()) dlDir.mkdirs();
+                                File target = new File(dlDir, safeName);
+                                try (FileOutputStream fos = new FileOutputStream(target)) {
+                                    fos.write(bytes);
+                                    fos.flush();
+                                }
+                                savedUri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", target);
+                                savedDirect = true;
+                            }
+                        } catch (Exception directErr) {
+                            savedDirect = false;
+                        }
+                        if (!savedDirect || Boolean.TRUE.equals(shareAfterSave)) {
+                            Uri shareUri = savedUri;
+                            if (shareUri == null) {
+                                File dir = new File(getContext().getCacheDir(), "shared_receipts");
+                                if (!dir.exists()) dir.mkdirs();
+                                File outFile = new File(dir, safeName);
+                                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                                    fos.write(bytes);
+                                    fos.flush();
+                                }
+                                shareUri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", outFile);
+                            }
+                            final Uri finalShareUri = shareUri;
+                            Intent sendIntent = new Intent(Intent.ACTION_SEND);
+                            sendIntent.setType(cleanMime);
+                            sendIntent.putExtra(Intent.EXTRA_STREAM, finalShareUri);
+                            sendIntent.putExtra(Intent.EXTRA_TITLE, safeName);
+                            sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            Intent chooser = Intent.createChooser(sendIntent, title);
+                            getActivity().runOnUiThread(() -> getActivity().startActivity(chooser));
+                        }
+                        JSObject ret = new JSObject();
+                        ret.put("ok", true);
+                        ret.put("savedDirect", savedDirect);
+                        ret.put("fileName", safeName);
+                        ret.put("folder", safeFolder);
+                        ret.put("savedPath", savedDirect ? savedPath : "");
+                        call.resolve(ret);
+                    } catch (Exception e) {
+                        call.reject("Gagal menyimpan file: " + e.getMessage());
+                    }
+                }
+
+                @PluginMethod
+                public void pickDocument(PluginCall call) {
+                    try {
+                        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                        intent.addCategory(Intent.CATEGORY_OPENABLE);
+                        intent.setType("*/*");
+                        String[] mimeTypes = new String[] {
+                            "application/pdf",
+                            "text/plain",
+                            "text/csv",
+                            "text/comma-separated-values",
+                            "application/csv",
+                            "application/json"
+                        };
+                        intent.putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes);
+                        startActivityForResult(call, intent, "handlePickDocumentResult");
+                    } catch (Exception e) {
+                        call.reject("Gagal membuka pemilih file: " + e.getMessage());
+                    }
+                }
+
+                @ActivityCallback
+                private void handlePickDocumentResult(PluginCall call, ActivityResult result) {
+                    if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+                        call.reject("Pemilihan file dibatalkan");
+                        return;
+                    }
+                    Uri uri = result.getData().getData();
+                    if (uri == null) {
+                        call.reject("File tidak valid");
+                        return;
+                    }
+                    try {
+                        String fileName = "dokumen";
+                        try (Cursor cursor = getContext().getContentResolver().query(uri, null, null, null, null)) {
+                            if (cursor != null && cursor.moveToFirst()) {
+                                int nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                                if (nameIdx >= 0 && cursor.getString(nameIdx) != null) {
+                                    fileName = cursor.getString(nameIdx);
+                                }
+                            }
+                        }
+                        String mimeType = getContext().getContentResolver().getType(uri);
+                        if (mimeType == null) mimeType = "application/octet-stream";
+                        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                        int maxBytes = 10 * 1024 * 1024;
+                        try (InputStream is = getContext().getContentResolver().openInputStream(uri)) {
+                            if (is == null) {
+                                call.reject("Tidak bisa membaca isi file");
+                                return;
+                            }
+                            byte[] buf = new byte[16384];
+                            int n;
+                            int total = 0;
+                            while ((n = is.read(buf)) != -1) {
+                                total += n;
+                                if (total > maxBytes) {
+                                    call.reject("Ukuran file terlalu besar (maksimal 10 MB)");
+                                    return;
+                                }
+                                baos.write(buf, 0, n);
+                            }
+                        }
+                        byte[] allBytes = baos.toByteArray();
+                        String b64 = Base64.encodeToString(allBytes, Base64.NO_WRAP);
+                        JSObject ret = new JSObject();
+                        ret.put("name", fileName);
+                        ret.put("mimeType", mimeType);
+                        ret.put("size", allBytes.length);
+                        ret.put("base64", b64);
+                        call.resolve(ret);
+                    } catch (Exception e) {
+                        call.reject("Gagal membaca file: " + e.getMessage());
                     }
                 }
 
