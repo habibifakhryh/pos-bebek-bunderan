@@ -51,9 +51,15 @@ jobs:
               '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
               '    <uses-permission android:name="android.permission.USE_BIOMETRIC" />',
               '    <uses-permission android:name="android.permission.READ_CONTACTS" />',
+              '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+              '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />',
           ])
           if "BLUETOOTH_CONNECT" not in m:
               m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', perms, 1)
+          elif "POST_NOTIFICATIONS" not in m:
+              m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />', 1)
+          if "PreOrderAlarmReceiver" not in m and "</application>" in m:
+              m = m.replace("</application>", '        <receiver android:name=".PreOrderAlarmReceiver" android:exported="false" />\n    </application>', 1)
           with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(m)
 
@@ -587,6 +593,72 @@ jobs:
                     }
                 }
 
+                @PluginMethod
+                public void syncPreOrderAlarms(PluginCall call) {
+                    try {
+                        android.content.Context ctx = getContext();
+                        if (android.os.Build.VERSION.SDK_INT >= 33) {
+                            if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, "android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                try {
+                                    androidx.core.app.ActivityCompat.requestPermissions(getActivity(), new String[]{"android.permission.POST_NOTIFICATIONS"}, 9021);
+                                } catch (Exception ignored) {}
+                            }
+                        }
+                        android.app.AlarmManager am = (android.app.AlarmManager) ctx.getSystemService(android.content.Context.ALARM_SERVICE);
+                        android.content.SharedPreferences sp = ctx.getSharedPreferences("bgb_preorder_alarms", android.content.Context.MODE_PRIVATE);
+                        String prevRaw = sp.getString("ids", "[]");
+                        try {
+                            org.json.JSONArray prevIds = new org.json.JSONArray(prevRaw);
+                            for (int i = 0; i < prevIds.length(); i++) {
+                                int oldId = prevIds.getInt(i);
+                                android.content.Intent ci = new android.content.Intent(ctx, PreOrderAlarmReceiver.class);
+                                android.app.PendingIntent cpi = android.app.PendingIntent.getBroadcast(
+                                    ctx, oldId, ci,
+                                    android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE
+                                );
+                                if (am != null) am.cancel(cpi);
+                            }
+                        } catch (Exception ignored) {}
+
+                        String raw = call.getString("alarmsJson", "[]");
+                        org.json.JSONArray arr = new org.json.JSONArray(raw);
+                        org.json.JSONArray nextIds = new org.json.JSONArray();
+                        long now = System.currentTimeMillis();
+                        int scheduled = 0;
+                        for (int i = 0; i < arr.length(); i++) {
+                            org.json.JSONObject obj = arr.getJSONObject(i);
+                            int id = obj.optInt("id", 7000 + i);
+                            long triggerAt = obj.optLong("triggerAtMs", 0L);
+                            String title = obj.optString("title", "Pengingat Pre-Order");
+                            String body = obj.optString("body", "Ada pesanan Pre-Order yang perlu disiapkan.");
+                            if (triggerAt <= now + 5000L) continue;
+                            android.content.Intent intent = new android.content.Intent(ctx, PreOrderAlarmReceiver.class);
+                            intent.putExtra("notifId", id);
+                            intent.putExtra("title", title);
+                            intent.putExtra("body", body);
+                            android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(
+                                ctx, id, intent,
+                                android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE
+                            );
+                            if (am != null) {
+                                if (android.os.Build.VERSION.SDK_INT >= 23) {
+                                    am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                                } else {
+                                    am.set(android.app.AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                                }
+                                nextIds.put(id);
+                                scheduled++;
+                            }
+                        }
+                        sp.edit().putString("ids", nextIds.toString()).apply();
+                        com.getcapacitor.JSObject ret = new com.getcapacitor.JSObject();
+                        ret.put("scheduled", scheduled);
+                        call.resolve(ret);
+                    } catch (Exception e) {
+                        call.reject("Gagal menjadwalkan notifikasi: " + e.getMessage());
+                    }
+                }
+
                 private void closeSocket() {
                     try { if (outputStream != null) outputStream.close(); } catch (Exception ignored) {}
                     try { if (socket != null) socket.close(); } catch (Exception ignored) {}
@@ -597,6 +669,56 @@ jobs:
           ''').lstrip()
           with open(os.path.join(pkg_dir, "BluetoothPrinterPlugin.java"), "w", encoding="utf-8") as f:
               f.write(plugin_java)
+          receiver_code = textwrap.dedent('''
+            package com.bebekbunderan.pos;
+
+            import android.app.NotificationChannel;
+            import android.app.NotificationManager;
+            import android.app.PendingIntent;
+            import android.content.BroadcastReceiver;
+            import android.content.Context;
+            import android.content.Intent;
+            import android.os.Build;
+            import androidx.core.app.NotificationCompat;
+
+            public class PreOrderAlarmReceiver extends BroadcastReceiver {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    String channelId = "bgb_preorder_alerts";
+                    int notifId = intent.getIntExtra("notifId", 7001);
+                    String title = intent.getStringExtra("title");
+                    String body = intent.getStringExtra("body");
+                    if (title == null || title.isEmpty()) title = "Pengingat Pre-Order BGB";
+                    if (body == null || body.isEmpty()) body = "Cek pesanan Pre-Order yang akan dikirim.";
+
+                    NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                    if (nm == null) return;
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        NotificationChannel ch = new NotificationChannel(channelId, "Pengingat Pre-Order", NotificationManager.IMPORTANCE_HIGH);
+                        ch.setDescription("Notifikasi pengingat H-1 dan 4 jam sebelum antar Pre-Order");
+                        ch.enableVibration(true);
+                        nm.createNotificationChannel(ch);
+                    }
+                    Intent openIntent = new Intent(context, MainActivity.class);
+                    openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                    PendingIntent pi = PendingIntent.getActivity(
+                        context, notifId, openIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                    );
+                    NotificationCompat.Builder builder = new NotificationCompat.Builder(context, channelId)
+                        .setSmallIcon(android.R.drawable.ic_dialog_info)
+                        .setContentTitle(title)
+                        .setContentText(body)
+                        .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+                        .setPriority(NotificationCompat.PRIORITY_HIGH)
+                        .setAutoCancel(true)
+                        .setContentIntent(pi);
+                    nm.notify(notifId, builder.build());
+                }
+            }
+          ''').lstrip()
+          with open(os.path.join(pkg_dir, "PreOrderAlarmReceiver.java"), "w", encoding="utf-8") as f:
+              f.write(receiver_code)
 
           main_act = textwrap.dedent('''
             package com.bebekbunderan.pos;
